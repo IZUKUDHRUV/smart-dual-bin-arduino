@@ -91,22 +91,6 @@
         </article>
       </section>
 
-      <!-- Live 6-Step Simulation Process Bar -->
-      <section class="card process-bar-card" aria-label="Live Arduino execution stage">
-        <div class="process-bar-head">
-          <span class="section-title">Active Microcontroller Loop Stage</span>
-          <span class="process-hint" id="liveStageExplain">1. Arduino sends a 10 µs HIGH pulse to TRIG pin</span>
-        </div>
-        <div class="stage-pills" id="stagePills">
-          <div class="stage-pill active" data-stage="0"><span>1</span> Trigger 10 µs</div>
-          <div class="stage-pill" data-stage="1"><span>2</span> 40 kHz Wave TX</div>
-          <div class="stage-pill" data-stage="2"><span>3</span> Echo Reflects</div>
-          <div class="stage-pill" data-stage="3"><span>4</span> Calculate cm</div>
-          <div class="stage-pill" data-stage="4"><span>5</span> Check ≤ 10 cm</div>
-          <div class="stage-pill" data-stage="5"><span>6</span> Red LED &amp; Serial</div>
-        </div>
-      </section>
-
       <!-- Main Lab Bench Canvas + Controls -->
       <section class="card bench-card">
         <div class="bench-head">
@@ -117,7 +101,6 @@
           <div class="bench-actions">
             <button class="btn btn-primary" id="btnAddBin1">+ Add Waste (Bin 1)</button>
             <button class="btn btn-primary" id="btnAddBin2">+ Add Waste (Bin 2)</button>
-            <button class="btn btn-secondary" id="btnStepOnce">Step 1 Cycle</button>
             <button class="btn btn-secondary" id="btnPauseSim">Pause</button>
           </div>
         </div>

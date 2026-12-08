@@ -59,15 +59,6 @@ void loop() {
   delay(500);
 }`;
 
-  const STAGE_DESCRIPTIONS = [
-    "1. Arduino Nano sends a 10 µs HIGH trigger pulse on D2 (Bin 1) and D7 (Bin 2)",
-    "2. HC-SR04 transmitters emit 40 kHz ultrasonic waves downward toward the rubbish",
-    "3. Sound waves reflect off the rubbish surface and return as an ECHO pulse",
-    "4. Nano measures echo duration (µs) and computes distance = (duration × 0.034) / 2",
-    "5. Nano compares each bin's distance against the 10.0 cm threshold",
-    "6. Red LED (D4 / D9) updates and distances print to Serial Monitor (9600 baud)"
-  ];
-
   // --- Simulation State ---
   const state = {
     bin1: {
@@ -75,7 +66,6 @@ void loop() {
       targetDistCm: 25.6,
       lidAngle: 0,
       lidTimer: 0,
-      wave: null, // { progress: 0..1, dir: 1|-1 }
       drops: []
     },
     bin2: {
@@ -83,10 +73,9 @@ void loop() {
       targetDistCm: 18.4,
       lidAngle: 0,
       lidTimer: 0,
-      wave: null,
       drops: []
     },
-    stageIndex: 0,
+    wavePhase: 0,
     cycleCount: 0,
     autoFill: true,
     paused: false,
@@ -94,7 +83,7 @@ void loop() {
     webSerialConnected: false,
     history: [], // { d1, d2 }
     lastTime: performance.now(),
-    stageTimerMs: 0,
+    cycleTimerMs: 0,
     autoDropTimerSec: 0
   };
 
@@ -117,11 +106,8 @@ void loop() {
     cycleNumText: document.getElementById("cycleNumText"),
     pinD4State: document.getElementById("pinD4State"),
     pinD9State: document.getElementById("pinD9State"),
-    liveStageExplain: document.getElementById("liveStageExplain"),
-    stagePills: document.querySelectorAll("#stagePills .stage-pill"),
     btnAddBin1: document.getElementById("btnAddBin1"),
     btnAddBin2: document.getElementById("btnAddBin2"),
-    btnStepOnce: document.getElementById("btnStepOnce"),
     btnPauseSim: document.getElementById("btnPauseSim"),
     bin1Slider: document.getElementById("bin1Slider"),
     bin1SliderVal: document.getElementById("bin1SliderVal"),
@@ -163,14 +149,6 @@ void loop() {
 
   function formatTime() {
     return new Date().toTimeString().slice(0, 8);
-  }
-
-  function setStage(index) {
-    state.stageIndex = index;
-    el.liveStageExplain.textContent = STAGE_DESCRIPTIONS[index];
-    el.stagePills.forEach((pill, i) => {
-      pill.classList.toggle("active", i === index);
-    });
   }
 
   function appendSerialLine(text, isAlert = false) {
@@ -369,23 +347,23 @@ void loop() {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Active wave pulse based on stageIndex (stage 1 = down, stage 2 = bounce up)
-    if (state.stageIndex === 1 || state.stageIndex === 2) {
-      const span = Math.max(16, surfaceY - sensorY);
-      const frac = Math.min(1, state.stageTimerMs / (BASE_CYCLE_MS / (6 * state.speed)));
-      const wy = state.stageIndex === 1 ? sensorY + frac * span : surfaceY - frac * span;
-      const spread = 14 + frac * 18;
+    // Continuous ultrasonic TX (down) and RX echo (up) pulse animation
+    const waveCycle = state.wavePhase % 1;
+    const isTx = waveCycle < 0.5;
+    const frac = isTx ? waveCycle * 2 : (waveCycle - 0.5) * 2;
+    const span = Math.max(16, surfaceY - sensorY);
+    const wy = isTx ? sensorY + frac * span : surfaceY - frac * span;
+    const spread = 14 + frac * 18;
 
-      ctx.strokeStyle = state.stageIndex === 1 ? "#2563eb" : "#d97706";
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      if (state.stageIndex === 1) {
-        ctx.arc(cx, wy - spread * 0.4, spread, 0.25 * Math.PI, 0.75 * Math.PI);
-      } else {
-        ctx.arc(cx, wy + spread * 0.4, spread, 1.25 * Math.PI, 1.75 * Math.PI);
-      }
-      ctx.stroke();
+    ctx.strokeStyle = isTx ? "#2563eb" : "#d97706";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    if (isTx) {
+      ctx.arc(cx, wy - spread * 0.4, spread, 0.25 * Math.PI, 0.75 * Math.PI);
+    } else {
+      ctx.arc(cx, wy + spread * 0.4, spread, 1.25 * Math.PI, 1.75 * Math.PI);
     }
+    ctx.stroke();
 
     // Distance Callout Label (avoid overlapping 10 cm threshold text)
     let midY = Math.max(sensorY + 18, (sensorY + surfaceY) / 2);
@@ -478,7 +456,7 @@ void loop() {
 
     ctx.fillStyle = "#bfdbfe";
     ctx.font = "600 9.5px Consolas, monospace";
-    ctx.fillText("STAGE " + (state.stageIndex + 1) + "/6", cx, cy - 32);
+    ctx.fillText("9600 BAUD", cx, cy - 32);
     ctx.fillText(`D2/D3  |  D7/D8`, cx, cy - 14);
     ctx.fillText(`Threshold: 10cm`, cx, cy + 4);
 
@@ -634,15 +612,11 @@ void loop() {
     }
 
     if (!state.webSerialConnected) {
-      const stageDuration = BASE_CYCLE_MS / (6 * state.speed);
-      state.stageTimerMs += dt * 1000;
-      if (state.stageTimerMs >= stageDuration) {
-        state.stageTimerMs = 0;
-        const next = (state.stageIndex + 1) % 6;
-        setStage(next);
-        if (next === 5) {
-          completeCycleSample();
-        }
+      state.wavePhase += (dt * 1000 * state.speed) / BASE_CYCLE_MS;
+      state.cycleTimerMs += dt * 1000 * state.speed;
+      if (state.cycleTimerMs >= BASE_CYCLE_MS) {
+        state.cycleTimerMs = 0;
+        completeCycleSample();
       }
     }
   }
@@ -689,7 +663,6 @@ void loop() {
             state.bin1.distCm = state.bin1.targetDistCm = parseFloat(m[1]);
             state.bin2.distCm = state.bin2.targetDistCm = parseFloat(m[2]);
             syncSliders();
-            setStage(5);
             completeCycleSample();
           } else {
             appendSerialLine(line);
@@ -766,19 +739,6 @@ void loop() {
       el.simStateTag.classList.toggle("paused", state.paused);
     });
 
-    el.btnStepOnce.addEventListener("click", () => {
-      state.paused = true;
-      el.btnPauseSim.textContent = "Resume";
-      el.simStateTag.textContent = "❚❚ Step Mode";
-      el.simStateTag.classList.add("paused");
-
-      state.bin1.distCm = state.bin1.targetDistCm;
-      state.bin2.distCm = state.bin2.targetDistCm;
-      const next = (state.stageIndex + 1) % 6;
-      setStage(next);
-      if (next === 5) completeCycleSample();
-    });
-
     el.btnClearSerial.addEventListener("click", () => {
       el.serialBox.innerHTML = "";
     });
@@ -811,7 +771,6 @@ void loop() {
   initEvents();
   syncSliders();
   updateMathCalculator();
-  setStage(0);
   appendSerialLine("Smart Dual-Bin Trash Level Indicator Initialized");
   completeCycleSample();
   requestAnimationFrame(animate);
