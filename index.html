@@ -3,484 +3,406 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smart Dual-Bin Trash Level Indicator — Arduino Simulation & Dashboard</title>
+  <title>Smart Dual-Bin Trash Level Indicator — Arduino Nano Simulation</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Top Header -->
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-badge" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
-            <path d="M10 11v5M14 11v5" />
-          </svg>
-        </div>
-        <div>
-          <h1>Smart Dual-Bin Trash Level Indicator</h1>
-          <p class="subtitle">Arduino Uno • Dual HC-SR04 Ultrasonic Sensors • Real-Time Animated Telemetry</p>
-        </div>
+  <div class="page-wrap">
+    <!-- Academic / Lab Header -->
+    <header class="site-header">
+      <div class="header-left">
+        <div class="dept-kicker">Dept. of CSE, BMSIT&amp;M • Environmental Studies (EVS) Project • 2026–27</div>
+        <h1>Smart Dual-Bin Trash Level Indicator Using Arduino</h1>
+        <p class="header-sub">
+          Standalone Breadboard Prototype: Arduino Nano + 2× HC-SR04 Ultrasonic Sensors + 2× Red LEDs (10 cm Threshold) + Serial Monitor (9600 baud)
+        </p>
       </div>
-
-      <div class="topbar-actions">
-        <div class="status-pill" id="connectionPill">
-          <span class="dot pulse"></span>
-          <span id="connectionLabel">Simulation Mode (Active)</span>
-        </div>
-        <button class="btn btn-outline" id="btnWebSerial" title="Connect a physical Arduino Uno via USB (Chrome/Edge)">
-          <span>Connect Arduino USB</span>
-        </button>
-        <button class="btn btn-ghost" id="btnAudioToggle" aria-pressed="false" title="Toggle simulated buzzer sound">
-          <span id="audioIcon">🔇</span>
-          <span id="audioLabel">Buzzer Muted</span>
+      <div class="header-right">
+        <span class="sim-state-tag" id="simStateTag">● Running (9600 baud)</span>
+        <button class="btn btn-secondary" id="btnWebSerial" title="Connect real Arduino Nano via USB (Chrome/Edge)">
+          Connect Arduino USB
         </button>
       </div>
     </header>
 
     <!-- Navigation Tabs -->
-    <nav class="tab-bar" role="tablist" aria-label="Dashboard sections">
-      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="dashboard">Live Simulation &amp; Dashboard</button>
-      <button class="tab-btn" role="tab" aria-selected="false" data-tab="circuit">Circuit &amp; Pinout</button>
-      <button class="tab-btn" role="tab" aria-selected="false" data-tab="code">Arduino Code (.ino)</button>
-      <button class="tab-btn" role="tab" aria-selected="false" data-tab="report">Problem &amp; Solution</button>
+    <nav class="nav-tabs" role="tablist" aria-label="Project sections">
+      <button class="nav-tab active" role="tab" aria-selected="true" data-tab="sim">Simulation &amp; Serial Monitor</button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="process">Simulation Process (How It Works)</button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="circuit">Breadboard &amp; Pinout</button>
+      <button class="nav-tab" role="tab" aria-selected="false" data-tab="report">Arduino Code &amp; Report</button>
     </nav>
 
-    <!-- TAB 1: LIVE SIMULATION & DASHBOARD -->
-    <main id="tab-dashboard" class="tab-panel active">
-      <!-- KPI Summary Strip -->
-      <section class="kpi-grid" aria-label="Bin telemetry overview">
-        <article class="kpi-card kpi-wet">
-          <div class="kpi-head">
-            <span class="kpi-tag tag-wet">BIN 01 • WET / ORGANIC</span>
-            <span class="status-badge status-ok" id="wetBadge">NORMAL</span>
+    <!-- TAB 1: SIMULATION & SERIAL MONITOR -->
+    <main id="tab-sim" class="tab-view active">
+      <!-- Top Readout Strip -->
+      <section class="readout-grid" aria-label="Live sensor and LED status">
+        <article class="card readout-card">
+          <div class="card-top">
+            <span class="card-label">BIN 1 — ULTRASONIC SENSOR 1 (D2 / D3)</span>
+            <span class="led-pill off" id="bin1LedPill">RED LED 1: OFF</span>
           </div>
-          <div class="kpi-main">
-            <div class="kpi-value" id="wetPctValue">28%</div>
-            <div class="kpi-meta">
-              <div>Distance: <strong id="wetDistValue">29.9 cm</strong></div>
-              <div>Free Space: <strong id="wetFreeValue">72%</strong></div>
+          <div class="readout-row">
+            <div>
+              <div class="metric-big" id="bin1DistText">25.6 cm</div>
+              <div class="metric-sub">Distance from sensor to rubbish (Threshold: ≤ 10.0 cm)</div>
+            </div>
+            <div class="metric-side">
+              <div>Fill Level: <strong id="bin1PctText">40%</strong></div>
+              <div>Echo Time: <strong id="bin1EchoText">1506 µs</strong></div>
             </div>
           </div>
-          <div class="progress-track">
-            <div class="progress-fill wet-fill" id="wetProgressBar" style="width: 28%"></div>
+          <div class="meter-track">
+            <div class="meter-fill" id="bin1Bar" style="width: 40%"></div>
           </div>
         </article>
 
-        <article class="kpi-card kpi-dry">
-          <div class="kpi-head">
-            <span class="kpi-tag tag-dry">BIN 02 • DRY / RECYCLABLE</span>
-            <span class="status-badge status-ok" id="dryBadge">NORMAL</span>
+        <article class="card readout-card">
+          <div class="card-top">
+            <span class="card-label">BIN 2 — ULTRASONIC SENSOR 2 (D7 / D8)</span>
+            <span class="led-pill off" id="bin2LedPill">RED LED 2: OFF</span>
           </div>
-          <div class="kpi-main">
-            <div class="kpi-value" id="dryPctValue">42%</div>
-            <div class="kpi-meta">
-              <div>Distance: <strong id="dryDistValue">24.9 cm</strong></div>
-              <div>Free Space: <strong id="dryFreeValue">58%</strong></div>
+          <div class="readout-row">
+            <div>
+              <div class="metric-big" id="bin2DistText">18.4 cm</div>
+              <div class="metric-sub">Distance from sensor to rubbish (Threshold: ≤ 10.0 cm)</div>
+            </div>
+            <div class="metric-side">
+              <div>Fill Level: <strong id="bin2PctText">60%</strong></div>
+              <div>Echo Time: <strong id="bin2EchoText">1082 µs</strong></div>
             </div>
           </div>
-          <div class="progress-track">
-            <div class="progress-fill dry-fill" id="dryProgressBar" style="width: 42%"></div>
+          <div class="meter-track">
+            <div class="meter-fill" id="bin2Bar" style="width: 60%"></div>
           </div>
         </article>
 
-        <article class="kpi-card kpi-arduino">
-          <div class="kpi-head">
-            <span class="kpi-tag tag-hw">ARDUINO 16×2 I2C LCD (0x27)</span>
-            <span class="badge-chip" id="buzzerBadge">BUZZER: IDLE</span>
+        <article class="card nano-card">
+          <div class="card-top">
+            <span class="card-label">ARDUINO NANO — CONTROLLER STATUS</span>
+            <span class="cycle-tag">Cycle #<strong id="cycleNumText">0</strong></span>
           </div>
-          <div class="lcd-bezel">
-            <div class="lcd-screen" id="lcdScreen">
-              <div class="lcd-line" id="lcdLine1">WET: 28% OK     </div>
-              <div class="lcd-line" id="lcdLine2">DRY: 42% OK     </div>
-            </div>
+          <div class="nano-summary">
+            <div class="nano-kv"><span>Threshold Check</span><strong>distance ≤ 10.0 cm</strong></div>
+            <div class="nano-kv"><span>Pin D4 (Red LED 1)</span><strong id="pinD4State">LOW (0 V)</strong></div>
+            <div class="nano-kv"><span>Pin D9 (Red LED 2)</span><strong id="pinD9State">LOW (0 V)</strong></div>
+            <div class="nano-kv"><span>Serial Baud Rate</span><strong>9600 bps</strong></div>
           </div>
-          <div class="lcd-footer">
-            <span>Sample Rate: <strong id="sampleRateText">500 ms</strong></span>
-            <span>Cycles: <strong id="cycleCountText">0</strong></span>
-          </div>
-        </article>
-
-        <article class="kpi-card kpi-ops">
-          <div class="kpi-head">
-            <span class="kpi-tag tag-ops">COLLECTION &amp; ALERTS</span>
-            <span class="badge-chip" id="priorityChip">PRIORITY: LOW</span>
-          </div>
-          <div class="ops-stats">
-            <div class="ops-row">
-              <span>Items Disposed</span>
-              <strong id="itemsDisposedText">0</strong>
-            </div>
-            <div class="ops-row">
-              <span>Collections Triggered</span>
-              <strong id="collectionsCountText">0</strong>
-            </div>
-            <div class="ops-row">
-              <span>System Health</span>
-              <strong class="text-ok">99.8% Ultrasonic Lock</strong>
-            </div>
-          </div>
-          <button class="btn btn-primary btn-sm full-width" id="btnEmptyAll">Empty Both Bins (Dispatch Truck)</button>
         </article>
       </section>
 
-      <!-- Main Interactive Workspace: Animated Canvas + Controls/Hardware -->
-      <section class="workspace-grid">
-        <!-- Left: Animated Dual-Bin Ultrasonic Simulation -->
-        <div class="panel sim-panel">
-          <div class="panel-header">
-            <div>
-              <h2>Live Ultrasonic Process Animation</h2>
-              <p class="panel-sub">HC-SR04 40 kHz pulse emission, echo reflection &amp; waste level dynamics</p>
-            </div>
-            <div class="sim-controls-inline">
-              <button class="btn btn-wet btn-sm" id="btnThrowWet">+ Drop Wet Trash</button>
-              <button class="btn btn-dry btn-sm" id="btnThrowDry">+ Drop Dry Trash</button>
-              <button class="btn btn-outline btn-sm" id="btnAutoFill" aria-pressed="true">Auto-Fill: ON</button>
-            </div>
+      <!-- Live 6-Step Simulation Process Bar -->
+      <section class="card process-bar-card" aria-label="Live Arduino execution stage">
+        <div class="process-bar-head">
+          <span class="section-title">Active Microcontroller Loop Stage</span>
+          <span class="process-hint" id="liveStageExplain">1. Arduino sends a 10 µs HIGH pulse to TRIG pin</span>
+        </div>
+        <div class="stage-pills" id="stagePills">
+          <div class="stage-pill active" data-stage="0"><span>1</span> Trigger 10 µs</div>
+          <div class="stage-pill" data-stage="1"><span>2</span> 40 kHz Wave TX</div>
+          <div class="stage-pill" data-stage="2"><span>3</span> Echo Reflects</div>
+          <div class="stage-pill" data-stage="3"><span>4</span> Calculate cm</div>
+          <div class="stage-pill" data-stage="4"><span>5</span> Check ≤ 10 cm</div>
+          <div class="stage-pill" data-stage="5"><span>6</span> Red LED &amp; Serial</div>
+        </div>
+      </section>
+
+      <!-- Main Lab Bench Canvas + Controls -->
+      <section class="card bench-card">
+        <div class="bench-head">
+          <div>
+            <h2>Interactive Dual-Bin Ultrasonic Simulation</h2>
+            <p class="muted-text">Add rubbish or move the sliders to bring rubbish within the 10 cm threshold and observe the ultrasonic waves and Red LEDs.</p>
           </div>
-
-          <div class="canvas-wrap">
-            <canvas id="simCanvas" width="840" height="440" aria-label="Animated Smart Dual-Bin Ultrasonic Simulation"></canvas>
-          </div>
-
-          <!-- Manual Override & Calibration Controls -->
-          <div class="sliders-bar">
-            <div class="slider-group">
-              <div class="slider-label">
-                <span>Wet Bin Manual Level</span>
-                <strong id="wetSliderLabel">28%</strong>
-              </div>
-              <input type="range" id="wetSlider" min="0" max="100" value="28" />
-              <div class="slider-actions">
-                <button class="btn-link" id="btnEmptyWet">Empty Wet Bin</button>
-                <button class="btn-link" id="btnFillWetFull">Test Full (92%)</button>
-              </div>
-            </div>
-
-            <div class="slider-group">
-              <div class="slider-label">
-                <span>Dry Bin Manual Level</span>
-                <strong id="drySliderLabel">42%</strong>
-              </div>
-              <input type="range" id="drySlider" min="0" max="100" value="42" />
-              <div class="slider-actions">
-                <button class="btn-link" id="btnEmptyDry">Empty Dry Bin</button>
-                <button class="btn-link" id="btnFillDryFull">Test Full (92%)</button>
-              </div>
-            </div>
-
-            <div class="slider-group speed-group">
-              <div class="slider-label">
-                <span>Simulation Speed</span>
-                <strong id="speedLabel">1.0×</strong>
-              </div>
-              <input type="range" id="speedSlider" min="0.5" max="3" step="0.5" value="1" />
-              <div class="slider-actions">
-                <button class="btn-link" id="btnPauseSim">Pause Simulation</button>
-              </div>
-            </div>
+          <div class="bench-actions">
+            <button class="btn btn-primary" id="btnAddBin1">+ Add Waste (Bin 1)</button>
+            <button class="btn btn-primary" id="btnAddBin2">+ Add Waste (Bin 2)</button>
+            <button class="btn btn-secondary" id="btnStepOnce">Step 1 Cycle</button>
+            <button class="btn btn-secondary" id="btnPauseSim">Pause</button>
           </div>
         </div>
 
-        <!-- Right: Arduino Hardware State + Live Pin LEDs -->
-        <div class="panel hw-panel">
-          <div class="panel-header">
-            <div>
-              <h2>Arduino Uno Live Pin State</h2>
-              <p class="panel-sub">Real-time digital I/O &amp; indicator LEDs</p>
+        <div class="canvas-frame">
+          <canvas id="simCanvas" width="880" height="410" aria-label="Arduino Nano Dual-Bin Ultrasonic Simulation"></canvas>
+        </div>
+
+        <div class="controls-strip">
+          <div class="control-box">
+            <div class="control-label">
+              <span>Bin 1 Distance (Sensor → Rubbish)</span>
+              <strong id="bin1SliderVal">25.6 cm</strong>
+            </div>
+            <input type="range" id="bin1Slider" min="4" max="40" step="0.5" value="25.6" />
+            <div class="control-links">
+              <button class="link-btn" id="btnEmpty1">Empty Bin 1 (40 cm)</button>
+              <button class="link-btn danger-link" id="btnTestFull1">Set ≤ 10 cm (8.0 cm)</button>
             </div>
           </div>
 
-          <!-- Visual LED Indicators -->
-          <div class="led-bank-container">
-            <div class="led-bin-box">
-              <div class="led-box-title">Wet Bin LEDs (D4–D6)</div>
-              <div class="led-row">
-                <div class="led-item">
-                  <span class="led-bulb led-green on" id="ledWetG"></span>
-                  <span>D4 OK (&lt;60%)</span>
-                </div>
-                <div class="led-item">
-                  <span class="led-bulb led-yellow" id="ledWetY"></span>
-                  <span>D5 WARN (60–84%)</span>
-                </div>
-                <div class="led-item">
-                  <span class="led-bulb led-red" id="ledWetR"></span>
-                  <span>D6 FULL (≥85%)</span>
-                </div>
-              </div>
+          <div class="control-box">
+            <div class="control-label">
+              <span>Bin 2 Distance (Sensor → Rubbish)</span>
+              <strong id="bin2SliderVal">18.4 cm</strong>
             </div>
-
-            <div class="led-bin-box">
-              <div class="led-box-title">Dry Bin LEDs (D9–D11)</div>
-              <div class="led-row">
-                <div class="led-item">
-                  <span class="led-bulb led-green on" id="ledDryG"></span>
-                  <span>D9 OK (&lt;60%)</span>
-                </div>
-                <div class="led-item">
-                  <span class="led-bulb led-yellow" id="ledDryY"></span>
-                  <span>D10 WARN (60–84%)</span>
-                </div>
-                <div class="led-item">
-                  <span class="led-bulb led-red" id="ledDryR"></span>
-                  <span>D11 FULL (≥85%)</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="buzzer-strip" id="buzzerStrip">
-              <div class="buzzer-icon" id="buzzerVisual">🔔</div>
-              <div>
-                <div class="buzzer-title">Piezo Buzzer Alert (Pin D12)</div>
-                <div class="buzzer-sub" id="buzzerSub">Standby — both bins below 85% threshold</div>
-              </div>
+            <input type="range" id="bin2Slider" min="4" max="40" step="0.5" value="18.4" />
+            <div class="control-links">
+              <button class="link-btn" id="btnEmpty2">Empty Bin 2 (40 cm)</button>
+              <button class="link-btn danger-link" id="btnTestFull2">Set ≤ 10 cm (7.5 cm)</button>
             </div>
           </div>
 
-          <!-- Compact Arduino Uno Telemetry Pin List -->
-          <div class="pin-live-grid">
-            <div class="pin-chip"><span>D2 WET_TRIG</span><strong id="pinD2">PULSE</strong></div>
-            <div class="pin-chip"><span>D3 WET_ECHO</span><strong id="pinD3">1743 µs</strong></div>
-            <div class="pin-chip"><span>D7 DRY_TRIG</span><strong id="pinD7">PULSE</strong></div>
-            <div class="pin-chip"><span>D8 DRY_ECHO</span><strong id="pinD8">1452 µs</strong></div>
-            <div class="pin-chip"><span>A4 I2C_SDA</span><strong>ACTIVE</strong></div>
-            <div class="pin-chip"><span>A5 I2C_SCL</span><strong>100 kHz</strong></div>
-          </div>
-
-          <!-- Alert Feed -->
-          <div class="alert-box">
-            <div class="alert-box-title">Event &amp; Alert Log</div>
-            <ul class="event-list" id="eventList"></ul>
+          <div class="control-box">
+            <div class="control-label">
+              <span>Auto-Fill &amp; Speed</span>
+              <strong id="speedText">1.0×</strong>
+            </div>
+            <input type="range" id="speedSlider" min="0.5" max="2.5" step="0.5" value="1" />
+            <div class="control-links">
+              <button class="link-btn" id="btnAutoFill">Auto-Fill: ON</button>
+              <button class="link-btn" id="btnEmptyBoth">Empty Both Bins</button>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- Bottom Row: Time-Series Chart + Arduino Serial Monitor -->
-      <section class="analytics-grid">
-        <div class="panel">
-          <div class="panel-header">
+      <!-- Bottom Row: Distance Plot + Arduino IDE Serial Monitor -->
+      <section class="bottom-grid">
+        <div class="card">
+          <div class="card-top">
             <div>
-              <h2>Real-Time Fill Level Trend (%)</h2>
-              <p class="panel-sub">Rolling telemetry window with 60% warning &amp; 85% critical lines</p>
+              <h2>Measured Distance Over Time (cm)</h2>
+              <p class="muted-text">Lower distance means fuller bin; crossings below the 10 cm dashed line turn ON the Red LED</p>
             </div>
-            <div class="chart-legend">
-              <span class="legend-item"><i class="swatch wet-swatch"></i>Wet Bin</span>
-              <span class="legend-item"><i class="swatch dry-swatch"></i>Dry Bin</span>
-              <span class="legend-item"><i class="swatch full-swatch"></i>85% Full Alert</span>
+            <div class="legend-row">
+              <span><i class="dot-legend dot-b1"></i>Bin 1</span>
+              <span><i class="dot-legend dot-b2"></i>Bin 2</span>
+              <span><i class="dot-legend dot-th"></i>10 cm Threshold</span>
             </div>
           </div>
-          <div class="chart-wrap">
-            <canvas id="trendCanvas" width="660" height="220" aria-label="Real-time fill percentage chart"></canvas>
+          <div class="chart-frame">
+            <canvas id="chartCanvas" width="600" height="210" aria-label="Distance over time chart"></canvas>
           </div>
         </div>
 
-        <div class="panel">
-          <div class="panel-header">
+        <div class="card">
+          <div class="card-top">
             <div>
-              <h2>Arduino Serial Monitor (9600 baud)</h2>
-              <p class="panel-sub">Live JSON packets from <code>Serial.println()</code></p>
+              <h2>Arduino IDE Serial Monitor (9600 baud)</h2>
+              <p class="muted-text">Live output matching <code>Serial.print()</code> from the sketch</p>
             </div>
-            <button class="btn btn-outline btn-sm" id="btnClearSerial">Clear Log</button>
+            <button class="btn btn-secondary btn-xs" id="btnClearSerial">Clear</button>
           </div>
-          <div class="serial-console" id="serialConsole" aria-live="polite"></div>
+          <div class="serial-box" id="serialBox" aria-live="polite"></div>
         </div>
       </section>
     </main>
 
-    <!-- TAB 2: CIRCUIT & PINOUT -->
-    <section id="tab-circuit" class="tab-panel">
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2>Hardware Wiring Diagram &amp; Pinout</h2>
-            <p class="panel-sub">Complete connections for Arduino Uno, 2× HC-SR04, 16×2 I2C LCD, 6× LEDs &amp; Buzzer</p>
-          </div>
+    <!-- TAB 2: SIMULATION PROCESS (HOW IT WORKS) -->
+    <section id="tab-process" class="tab-view">
+      <div class="card">
+        <h2>Step-by-Step Simulation &amp; Working Process</h2>
+        <p class="muted-text" style="margin-bottom: 16px;">
+          This explains exactly how the physical Arduino Nano hardware and this browser simulation calculate rubbish height and trigger the Red LEDs.
+        </p>
+
+        <div class="process-steps-grid">
+          <article class="step-box">
+            <div class="step-num">Step 1</div>
+            <h3>Trigger Pulse (10 µs)</h3>
+            <p>The Arduino Nano sets the sensor's <code>TRIG</code> pin (<code>D2</code> for Bin 1, <code>D7</code> for Bin 2) to <code>HIGH</code> for exactly <strong>10 microseconds</strong>, instructing the HC-SR04 transducer to fire.</p>
+          </article>
+
+          <article class="step-box">
+            <div class="step-num">Step 2</div>
+            <h3>Ultrasonic Burst (40 kHz)</h3>
+            <p>The transmitter cone emits an 8-cycle 40 kHz ultrasonic sound wave downward into the bin at the speed of sound (~<code>340 m/s</code> or <code>0.034 cm/µs</code>).</p>
+          </article>
+
+          <article class="step-box">
+            <div class="step-num">Step 3</div>
+            <h3>Echo Reflection</h3>
+            <p>When the sound wave hits the top surface of the rubbish, it bounces back upward to the receiver cone. The <code>ECHO</code> pin stays <code>HIGH</code> for the total round-trip flight time.</p>
+          </article>
+
+          <article class="step-box">
+            <div class="step-num">Step 4</div>
+            <h3>Distance Calculation</h3>
+            <p><code>pulseIn(echoPin, HIGH)</code> returns round-trip time in microseconds. Because the wave traveled down and back, we divide by 2: <code>distance_cm = (duration × 0.034) / 2</code>.</p>
+          </article>
+
+          <article class="step-box">
+            <div class="step-num">Step 5</div>
+            <h3>10 cm Threshold Comparison</h3>
+            <p>For each bin independently, the Nano checks: <code>if (distance_cm &lt;= 10.0)</code>. If true, rubbish has risen near the top of that bin.</p>
+          </article>
+
+          <article class="step-box">
+            <div class="step-num">Step 6</div>
+            <h3>Red LED &amp; Serial Output</h3>
+            <p>The Nano writes <code>HIGH</code> to <code>D4</code> (Red LED 1) or <code>D9</code> (Red LED 2) and prints both distances at <code>9600 baud</code> to the Serial Monitor for testing.</p>
+          </article>
         </div>
 
-        <div class="circuit-layout">
-          <div class="wiring-svg-wrap">
-            <svg viewBox="0 0 820 430" class="wiring-svg" role="img" aria-label="Arduino Uno Dual-Bin Wiring Diagram">
-              <!-- Background Grid -->
-              <rect width="820" height="430" rx="12" fill="#0b1322" />
-              <!-- Power Rails -->
-              <line x1="40" y1="32" x2="780" y2="32" stroke="#ef4444" stroke-width="3" stroke-dasharray="6 4" />
-              <text x="48" y="24" fill="#fca5a5" font-size="12" font-weight="600">+5V RAIL (VCC)</text>
-              <line x1="40" y1="404" x2="780" y2="404" stroke="#64748b" stroke-width="3" />
-              <text x="48" y="396" fill="#94a3b8" font-size="12" font-weight="600">GND RAIL (COMMON GROUND)</text>
+        <!-- Interactive Formula Calculator -->
+        <div class="calc-panel">
+          <div>
+            <h3>Live Ultrasonic Math Verifier</h3>
+            <p class="muted-text">Drag the echo duration slider to see how the Arduino Nano converts microseconds into centimeters and decides the Red LED state.</p>
+            <div class="calc-slider-row">
+              <label for="calcEchoInput">Echo Pulse Duration (<code>pulseIn</code>): <strong id="calcEchoLabel">588 µs</strong></label>
+              <input type="range" id="calcEchoInput" min="235" max="2353" step="1" value="588" />
+            </div>
+          </div>
+          <div class="calc-result-box">
+            <div class="calc-formula"><code>distance = (<span id="calcDurSpan">588</span> × 0.034) / 2 = <strong id="calcCmSpan">10.0 cm</strong></code></div>
+            <div class="calc-decision" id="calcDecision">Result: 10.0 cm ≤ 10.0 cm → RED LED ON (Bin Nearly Full)</div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-              <!-- Arduino Uno Board -->
-              <rect x="295" y="105" width="230" height="220" rx="10" fill="#0e4a67" stroke="#38bdf8" stroke-width="2" />
-              <rect x="275" y="135" width="28" height="44" rx="3" fill="#94a3b8" />
-              <text x="410" y="140" text-anchor="middle" fill="#e0f2fe" font-size="15" font-weight="700">ARDUINO UNO</text>
-              <text x="410" y="158" text-anchor="middle" fill="#7dd3fc" font-size="11">ATmega328P • 5V Logic</text>
-              <rect x="350" y="185" width="120" height="36" rx="4" fill="#1e293b" stroke="#475569" />
-              <text x="410" y="207" text-anchor="middle" fill="#cbd5e1" font-size="11">ATmega328P MCU</text>
+    <!-- TAB 3: BREADBOARD & PINOUT -->
+    <section id="tab-circuit" class="tab-view">
+      <div class="card">
+        <h2>Breadboard Circuit Schematic &amp; Pinout</h2>
+        <p class="muted-text" style="margin-bottom: 14px;">Low-cost breadboard prototype (approx. ₹750–₹1,100) — no PCB, GSM, Wi-Fi, or mobile app required.</p>
 
-              <!-- Pin labels inside Arduino -->
-              <text x="307" y="245" fill="#bae6fd" font-size="10">D2 TRIG1</text>
-              <text x="307" y="261" fill="#bae6fd" font-size="10">D3 ECHO1</text>
-              <text x="307" y="277" fill="#86efac" font-size="10">D4-D6 LEDs1</text>
-              <text x="307" y="293" fill="#fcd34d" font-size="10">D12 BUZZER</text>
+        <div class="circuit-grid">
+          <div class="svg-box">
+            <svg viewBox="0 0 780 390" class="schematic-svg" role="img" aria-label="Arduino Nano Dual-Bin Breadboard Schematic">
+              <rect width="780" height="390" rx="8" fill="#fafbfd" stroke="#cbd5e1" />
+              <!-- Power rails -->
+              <line x1="30" y1="30" x2="750" y2="30" stroke="#dc2626" stroke-width="2.5" />
+              <text x="36" y="22" fill="#991b1b" font-size="11" font-weight="700">+5V POWER RAIL</text>
+              <line x1="30" y1="362" x2="750" y2="362" stroke="#334155" stroke-width="2.5" />
+              <text x="36" y="354" fill="#334155" font-size="11" font-weight="700">GND RAIL</text>
 
-              <text x="513" y="245" text-anchor="end" fill="#bae6fd" font-size="10">D7 TRIG2</text>
-              <text x="513" y="261" text-anchor="end" fill="#bae6fd" font-size="10">D8 ECHO2</text>
-              <text x="513" y="277" text-anchor="end" fill="#86efac" font-size="10">D9-D11 LEDs2</text>
-              <text x="513" y="293" text-anchor="end" fill="#c4b5fd" font-size="10">A4/A5 I2C LCD</text>
+              <!-- Arduino Nano -->
+              <rect x="295" y="95" width="190" height="195" rx="8" fill="#1e3a5f" stroke="#0f172a" stroke-width="2" />
+              <rect x="358" y="82" width="64" height="20" rx="3" fill="#94a3b8" stroke="#475569" />
+              <text x="390" y="132" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="700">ARDUINO NANO</text>
+              <text x="390" y="149" text-anchor="middle" fill="#bfdbfe" font-size="10">ATmega328P • 5V</text>
+              <rect x="355" y="168" width="70" height="34" rx="3" fill="#0f172a" />
+              <text x="390" y="189" text-anchor="middle" fill="#e2e8f0" font-size="10" font-family="monospace">USB 9600</text>
 
-              <!-- Wet HC-SR04 Sensor -->
-              <rect x="45" y="75" width="165" height="90" rx="8" fill="#112238" stroke="#10b981" stroke-width="2" />
-              <circle cx="88" cy="112" r="20" fill="#0f172a" stroke="#34d399" stroke-width="2" />
-              <circle cx="165" cy="112" r="20" fill="#0f172a" stroke="#34d399" stroke-width="2" />
-              <text x="127" y="153" text-anchor="middle" fill="#6ee7b7" font-size="11" font-weight="700">HC-SR04 #1 (WET BIN)</text>
+              <text x="306" y="225" fill="#e2e8f0" font-size="10" font-family="monospace">D2 TRIG1</text>
+              <text x="306" y="242" fill="#e2e8f0" font-size="10" font-family="monospace">D3 ECHO1</text>
+              <text x="306" y="259" fill="#fecaca" font-size="10" font-family="monospace">D4 LED1</text>
 
-              <!-- Dry HC-SR04 Sensor -->
-              <rect x="610" y="75" width="165" height="90" rx="8" fill="#112238" stroke="#38bdf8" stroke-width="2" />
-              <circle cx="653" cy="112" r="20" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
-              <circle cx="730" cy="112" r="20" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
-              <text x="692" y="153" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="700">HC-SR04 #2 (DRY BIN)</text>
+              <text x="474" y="225" text-anchor="end" fill="#e2e8f0" font-size="10" font-family="monospace">D7 TRIG2</text>
+              <text x="474" y="242" text-anchor="end" fill="#e2e8f0" font-size="10" font-family="monospace">D8 ECHO2</text>
+              <text x="474" y="259" text-anchor="end" fill="#fecaca" font-size="10" font-family="monospace">D9 LED2</text>
 
-              <!-- 16x2 I2C LCD -->
-              <rect x="605" y="245" width="175" height="95" rx="8" fill="#13261f" stroke="#22c55e" stroke-width="2" />
-              <rect x="620" y="262" width="145" height="48" rx="4" fill="#166534" />
-              <text x="692" y="283" text-anchor="middle" fill="#bbf7d0" font-family="monospace" font-size="11">WET: 28% OK</text>
-              <text x="692" y="300" text-anchor="middle" fill="#bbf7d0" font-family="monospace" font-size="11">DRY: 42% OK</text>
-              <text x="692" y="330" text-anchor="middle" fill="#86efac" font-size="11" font-weight="700">16×2 I2C LCD (0x27)</text>
+              <!-- Sensor 1 -->
+              <rect x="40" y="75" width="165" height="82" rx="6" fill="#ffffff" stroke="#1e3a5f" stroke-width="2" />
+              <circle cx="85" cy="108" r="18" fill="#e2e8f0" stroke="#475569" stroke-width="1.5" />
+              <circle cx="160" cy="108" r="18" fill="#e2e8f0" stroke="#475569" stroke-width="1.5" />
+              <text x="122" y="145" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">HC-SR04 #1 (Bin 1)</text>
 
-              <!-- LEDs + Buzzer Box -->
-              <rect x="45" y="235" width="175" height="115" rx="8" fill="#172033" stroke="#f59e0b" stroke-width="2" />
-              <text x="132" y="256" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="700">STATUS LEDs &amp; BUZZER</text>
-              <circle cx="75" cy="285" r="8" fill="#22c55e" />
-              <circle cx="105" cy="285" r="8" fill="#eab308" />
-              <circle cx="135" cy="285" r="8" fill="#ef4444" />
-              <circle cx="178" cy="285" r="14" fill="#334155" stroke="#f59e0b" stroke-width="2" />
-              <text x="178" y="289" text-anchor="middle" fill="#fde68a" font-size="9">BZR</text>
-              <text x="132" y="325" text-anchor="middle" fill="#cbd5e1" font-size="10">220 Ω Resistors on LEDs</text>
+              <!-- Sensor 2 -->
+              <rect x="575" y="75" width="165" height="82" rx="6" fill="#ffffff" stroke="#1e3a5f" stroke-width="2" />
+              <circle cx="620" cy="108" r="18" fill="#e2e8f0" stroke="#475569" stroke-width="1.5" />
+              <circle cx="695" cy="108" r="18" fill="#e2e8f0" stroke="#475569" stroke-width="1.5" />
+              <text x="657" y="145" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="700">HC-SR04 #2 (Bin 2)</text>
 
-              <!-- Wiring Traces -->
-              <path d="M 210 115 L 260 115 L 260 242 L 295 242" fill="none" stroke="#34d399" stroke-width="2" />
-              <path d="M 210 132 L 250 132 L 250 258 L 295 258" fill="none" stroke="#2dd4bf" stroke-width="2" />
-              <path d="M 610 115 L 560 115 L 560 242 L 525 242" fill="none" stroke="#38bdf8" stroke-width="2" />
-              <path d="M 610 132 L 570 132 L 570 258 L 525 258" fill="none" stroke="#60a5fa" stroke-width="2" />
-              <path d="M 220 277 L 295 277" fill="none" stroke="#fbbf24" stroke-width="2" />
-              <path d="M 220 293 L 295 293" fill="none" stroke="#f87171" stroke-width="2" />
-              <path d="M 525 293 L 605 293" fill="none" stroke="#a78bfa" stroke-width="2" />
+              <!-- Red LED 1 -->
+              <rect x="55" y="228" width="145" height="80" rx="6" fill="#ffffff" stroke="#b91c1c" stroke-width="1.8" />
+              <circle cx="95" cy="260" r="11" fill="#ef4444" stroke="#7f1d1d" stroke-width="1.5" />
+              <rect x="128" y="255" width="38" height="10" rx="2" fill="#fde68a" stroke="#92400e" />
+              <text x="127" y="294" text-anchor="middle" fill="#7f1d1d" font-size="10.5" font-weight="700">Red LED 1 + 220Ω</text>
+
+              <!-- Red LED 2 -->
+              <rect x="580" y="228" width="145" height="80" rx="6" fill="#ffffff" stroke="#b91c1c" stroke-width="1.8" />
+              <circle cx="620" cy="260" r="11" fill="#ef4444" stroke="#7f1d1d" stroke-width="1.5" />
+              <rect x="653" y="255" width="38" height="10" rx="2" fill="#fde68a" stroke="#92400e" />
+              <text x="652" y="294" text-anchor="middle" fill="#7f1d1d" font-size="10.5" font-weight="700">Red LED 2 + 220Ω</text>
+
+              <!-- Wires -->
+              <path d="M 205 104 L 250 104 L 250 222 L 295 222" fill="none" stroke="#2563eb" stroke-width="2" />
+              <path d="M 205 122 L 240 122 L 240 239 L 295 239" fill="none" stroke="#0891b2" stroke-width="2" />
+              <path d="M 200 256 L 295 256" fill="none" stroke="#dc2626" stroke-width="2" />
+
+              <path d="M 575 104 L 530 104 L 530 222 L 485 222" fill="none" stroke="#2563eb" stroke-width="2" />
+              <path d="M 575 122 L 540 122 L 540 239 L 485 239" fill="none" stroke="#0891b2" stroke-width="2" />
+              <path d="M 580 256 L 485 256" fill="none" stroke="#dc2626" stroke-width="2" />
+
               <!-- 5V / GND connections -->
-              <line x1="120" y1="75" x2="120" y2="32" stroke="#ef4444" stroke-width="2" />
-              <line x1="690" y1="75" x2="690" y2="32" stroke="#ef4444" stroke-width="2" />
-              <line x1="410" y1="105" x2="410" y2="32" stroke="#ef4444" stroke-width="2" />
-              <line x1="410" y1="325" x2="410" y2="404" stroke="#64748b" stroke-width="2" />
-              <line x1="132" y1="350" x2="132" y2="404" stroke="#64748b" stroke-width="2" />
-              <line x1="692" y1="340" x2="692" y2="404" stroke="#64748b" stroke-width="2" />
+              <line x1="122" y1="75" x2="122" y2="30" stroke="#dc2626" stroke-width="1.8" />
+              <line x1="657" y1="75" x2="657" y2="30" stroke="#dc2626" stroke-width="1.8" />
+              <line x1="390" y1="95" x2="390" y2="30" stroke="#dc2626" stroke-width="1.8" />
+              <line x1="390" y1="290" x2="390" y2="362" stroke="#334155" stroke-width="1.8" />
+              <line x1="127" y1="308" x2="127" y2="362" stroke="#334155" stroke-width="1.8" />
+              <line x1="652" y1="308" x2="652" y2="362" stroke="#334155" stroke-width="1.8" />
             </svg>
           </div>
 
-          <div class="pinout-table-wrap">
-            <h3>Complete Pin Mapping &amp; Bill of Materials</h3>
-            <table class="data-table">
+          <div>
+            <h3>Component &amp; Pin Table (₹750–₹1,100)</h3>
+            <table class="spec-table">
               <thead>
                 <tr>
                   <th>Component</th>
-                  <th>Arduino Pin</th>
-                  <th>Direction</th>
-                  <th>Purpose</th>
+                  <th>Nano Pin</th>
+                  <th>Role in Project</th>
                 </tr>
               </thead>
               <tbody>
-                <tr><td>HC-SR04 #1 (Wet) TRIG / ECHO</td><td><code>D2</code> / <code>D3</code></td><td>OUT / IN</td><td>Measures Wet/Organic trash height</td></tr>
-                <tr><td>Wet LEDs (Green / Yellow / Red)</td><td><code>D4</code>, <code>D5</code>, <code>D6</code></td><td>OUTPUT</td><td>Visual indicator (&lt;60%, 60–84%, ≥85%)</td></tr>
-                <tr><td>HC-SR04 #2 (Dry) TRIG / ECHO</td><td><code>D7</code> / <code>D8</code></td><td>OUT / IN</td><td>Measures Dry/Recyclable trash height</td></tr>
-                <tr><td>Dry LEDs (Green / Yellow / Red)</td><td><code>D9</code>, <code>D10</code>, <code>D11</code></td><td>OUTPUT</td><td>Visual indicator (&lt;60%, 60–84%, ≥85%)</td></tr>
-                <tr><td>Active Piezo Buzzer</td><td><code>D12</code></td><td>OUTPUT</td><td>2.4 kHz alert when any bin ≥ 85%</td></tr>
-                <tr><td>16×2 I2C LCD (SDA / SCL)</td><td><code>A4</code> / <code>A5</code></td><td>I2C</td><td>Displays live Wet % and Dry % status</td></tr>
+                <tr><td>Arduino Nano</td><td>USB / 5V</td><td>Reads both sensors &amp; applies 10 cm threshold</td></tr>
+                <tr><td>Ultrasonic Sensor 1 (HC-SR04)</td><td><code>D2</code> TRIG, <code>D3</code> ECHO</td><td>Measures distance to rubbish in Bin 1</td></tr>
+                <tr><td>Red LED 1 (+ 220 Ω resistor)</td><td><code>D4</code></td><td>Switches ON when Bin 1 distance ≤ 10 cm</td></tr>
+                <tr><td>Ultrasonic Sensor 2 (HC-SR04)</td><td><code>D7</code> TRIG, <code>D8</code> ECHO</td><td>Measures distance to rubbish in Bin 2</td></tr>
+                <tr><td>Red LED 2 (+ 220 Ω resistor)</td><td><code>D9</code></td><td>Switches ON when Bin 2 distance ≤ 10 cm</td></tr>
+                <tr><td>Breadboard &amp; Jumper Wires</td><td>—</td><td>Solderless prototype connections (no PCB)</td></tr>
+                <tr><td>Serial Monitor (Arduino IDE)</td><td><code>9600 baud</code></td><td>Displays live distances for testing</td></tr>
               </tbody>
             </table>
+          </div>
+        </div>
+      </div>
+    </section>
 
-            <div class="formula-box">
-              <h4>Ultrasonic Distance &amp; Fill Percentage Math</h4>
-              <p>Speed of sound at 20 °C is <code>343 m/s = 0.0343 cm/µs</code>. Since the pulse travels down and back:</p>
-              <pre>distance_cm = (echo_duration_us × 0.0343) / 2
-fill_percent = ((BIN_HEIGHT - distance_cm) / (BIN_HEIGHT - DEADZONE)) × 100</pre>
+    <!-- TAB 4: ARDUINO CODE & REPORT -->
+    <section id="tab-report" class="tab-view">
+      <div class="report-layout">
+        <div class="card">
+          <div class="card-top">
+            <div>
+              <h2>Arduino Nano Sketch (<code>smart_dual_bin.ino</code>)</h2>
+              <p class="muted-text">Ready to upload via Arduino IDE</p>
+            </div>
+            <div class="bench-actions">
+              <button class="btn btn-secondary btn-xs" id="btnCopyCode">Copy Code</button>
+              <button class="btn btn-primary btn-xs" id="btnDownloadCode">Download .ino</button>
             </div>
           </div>
+          <pre class="code-viewer" id="codeViewer"></pre>
         </div>
-      </div>
-    </section>
 
-    <!-- TAB 3: ARDUINO CODE -->
-    <section id="tab-code" class="tab-panel">
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2>Arduino Sketch: <code>smart_dual_bin.ino</code></h2>
-            <p class="panel-sub">Includes 3-sample median filter, non-blocking 500 ms loop, 16×2 I2C LCD driver, and JSON telemetry</p>
-          </div>
-          <div class="code-actions">
-            <button class="btn btn-outline btn-sm" id="btnCopyCode">Copy Code</button>
-            <button class="btn btn-primary btn-sm" id="btnDownloadCode">Download .ino</button>
-          </div>
-        </div>
-        <pre class="code-block" id="arduinoCodeBlock"></pre>
-      </div>
-    </section>
-
-    <!-- TAB 4: PROBLEM STATEMENT & SOLUTION -->
-    <section id="tab-report" class="tab-panel">
-      <div class="report-grid">
-        <article class="panel">
-          <h2>1. Problem Statement</h2>
-          <p>
-            Traditional waste bins lack real-time fill monitoring and waste segregation visibility. In campuses, hospitals, offices, and smart cities, bins often overflow before scheduled collection, causing hygiene hazards, foul odors, and wasted collection trips when bins are still half empty.
+        <div class="card report-doc">
+          <h2>EVS Project Report Summary</h2>
+          <p class="team-line">
+            <strong>BMS Institute of Technology &amp; Management (Dept. of CSE, 2026–27)</strong><br />
+            Ankit Anand Kangalekar (<code>1BY24CS022</code>) • Viveka (<code>1TD24CS344</code>) • Dhruv Jain (<code>1BY24CS077</code>) • Chethan L (<code>1TD24CS057</code>)
           </p>
-          <h3>Core Objectives</h3>
-          <ul class="clean-list">
-            <li>Separate waste at the source into <strong>Wet (Organic)</strong> and <strong>Dry (Recyclable)</strong> bins.</li>
-            <li>Measure fill levels contactlessly using <strong>HC-SR04 Ultrasonic Sensors</strong> mounted under each lid.</li>
-            <li>Display real-time percentage and status on a <strong>16×2 I2C LCD</strong> and multi-color LED array.</li>
-            <li>Trigger an audio-visual alert at <strong>85% capacity</strong> before overflow occurs.</li>
-            <li>Stream structured JSON telemetry over Serial (<code>9600 baud</code>) to a live monitoring dashboard.</li>
+
+          <h3>Problem Statement &amp; Gap</h3>
+          <p>Bins in homes, campuses, and public places are usually checked manually or emptied on a fixed schedule, leading to overflow, bad odour, pests, and unhygienic surroundings. Existing smart-bin designs often require GSM/Wi-Fi modules, mobile apps, or expensive sensor arrays. This prototype delivers a standalone, low-cost (₹750–₹1,100) indicator watching two bins independently.</p>
+
+          <h3>Key Objectives &amp; Outcome</h3>
+          <ul class="doc-list">
+            <li>Monitor 2 separate bins independently with one Arduino Nano and two HC-SR04 ultrasonic sensors.</li>
+            <li>Compare each distance reading with a <strong>10 cm threshold</strong>.</li>
+            <li>Switch on the respective <strong>Red LED</strong> when a bin is nearly full (≤ 10 cm).</li>
+            <li>Print both bin distances to the <strong>Serial Monitor (9600 baud)</strong> for testing without GSM, Wi-Fi, or apps.</li>
           </ul>
-        </article>
 
-        <article class="panel">
-          <h2>2. Proposed Solution &amp; Working Process</h2>
-          <ol class="clean-list numbered">
-            <li><strong>Trigger Pulse:</strong> Arduino sends a 10 µs HIGH pulse to <code>TRIG</code> on Sensor 1 (Wet) and Sensor 2 (Dry).</li>
-            <li><strong>Echo Measurement:</strong> The 40 kHz ultrasonic burst reflects off the trash surface; <code>pulseIn()</code> records round-trip flight time in microseconds.</li>
-            <li><strong>Median Noise Filtering:</strong> Three consecutive readings are sorted and the median is chosen to eliminate stray reflections from irregular trash shapes.</li>
-            <li><strong>Threshold Classification:</strong>
-              <ul>
-                <li><code>0–59%</code> → <strong>GREEN LED</strong> (Normal)</li>
-                <li><code>60–84%</code> → <strong>YELLOW LED</strong> (Warning — plan pickup)</li>
-                <li><code>85–100%</code> → <strong>RED LED + BUZZER</strong> (Full — immediate collection)</li>
-              </ul>
-            </li>
-            <li><strong>Live Telemetry:</strong> Results update the 16×2 LCD and stream to this dashboard for trend analytics.</li>
-          </ol>
-        </article>
+          <h3>Applications &amp; SDG 11 Mapping</h3>
+          <p><strong>Applications:</strong> Homes, college classrooms/hostels/canteens, parks/streets, offices, hospitals, and Dry/Wet segregated bins.</p>
+          <p><strong>SDG 11 (Target 11.6):</strong> Supports timely waste collection and cleaner urban/campus surroundings (thematic alignment for a small educational prototype).</p>
 
-        <article class="panel full-span">
-          <h2>3. Key Advantages &amp; Future Scope</h2>
-          <div class="advantages-grid">
-            <div class="adv-card">
-              <h4>Contactless &amp; Hygienic</h4>
-              <p>Ultrasonic sensing sits cleanly inside the lid, immune to moisture, dust, and dark garbage bags.</p>
-            </div>
-            <div class="adv-card">
-              <h4>Source Segregation</h4>
-              <p>Dual-compartment tracking prevents wet organic waste from contaminating dry recyclables.</p>
-            </div>
-            <div class="adv-card">
-              <h4>Low Cost &amp; Scalable</h4>
-              <p>Built on standard Arduino Uno + HC-SR04 hardware (~$15 total) and ready for ESP32/MQTT cloud upgrade.</p>
-            </div>
-            <div class="adv-card">
-              <h4>Smart Route Optimization</h4>
-              <p>Collection staff dispatch only when bins cross 85%, cutting operational fuel &amp; labor costs.</p>
-            </div>
-          </div>
-        </article>
+          <h3>Future Scope</h3>
+          <p>Multi-level fill indication, buzzer or wireless (GSM/IoT) alerts, solar power, and an automatic lid.</p>
+        </div>
       </div>
     </section>
   </div>
