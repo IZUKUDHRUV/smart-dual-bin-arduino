@@ -376,7 +376,7 @@ body {
 
 .controls-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   background: var(--surface-alt);
   border: 1px solid var(--border);
@@ -665,6 +665,9 @@ input[type="range"] {
 @media (max-width: 1020px) {
   .readout-grid, .bottom-grid, .circuit-grid, .report-layout, .calc-panel {
     grid-template-columns: 1fr;
+  }
+  .controls-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .process-steps-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -4,7 +4,7 @@
   // --- Hardware Constants (matching arduino/smart_dual_bin.ino) ---
   const BIN_DEPTH_CM = 40.0;
   const MIN_DIST_CM = 4.0;
-  const THRESHOLD_CM = 10.0; // Rubbish within 10 cm triggers Red LED
+  const DEFAULT_THRESHOLD_CM = 10.0; // Rubbish within 10 cm triggers Red LED
   const BASE_CYCLE_MS = 650;
 
   const SKETCH_SOURCE = `/*
@@ -66,6 +66,7 @@ void loop() {
       targetDistCm: 25.6,
       lidAngle: 0,
       lidTimer: 0,
+      wasFull: false,
       drops: []
     },
     bin2: {
@@ -73,15 +74,22 @@ void loop() {
       targetDistCm: 18.4,
       lidAngle: 0,
       lidTimer: 0,
+      wasFull: false,
       drops: []
     },
+    thresholdCm: DEFAULT_THRESHOLD_CM,
+    wetDryMode: false,
+    soundEnabled: false,
     wavePhase: 0,
     cycleCount: 0,
+    alertCount: 0,
+    emptyCount: 0,
     autoFill: true,
     paused: false,
     speed: 1.0,
     webSerialConnected: false,
     history: [], // { d1, d2 }
+    logRows: [], // { ts, d1, l1, d2, l2 }
     lastTime: performance.now(),
     cycleTimerMs: 0,
     autoDropTimerSec: 0
@@ -92,20 +100,29 @@ void loop() {
     simCanvas: document.getElementById("simCanvas"),
     chartCanvas: document.getElementById("chartCanvas"),
     simStateTag: document.getElementById("simStateTag"),
+    btnBinPreset: document.getElementById("btnBinPreset"),
+    btnSoundToggle: document.getElementById("btnSoundToggle"),
     btnWebSerial: document.getElementById("btnWebSerial"),
+    bin1CardLabel: document.getElementById("bin1CardLabel"),
     bin1LedPill: document.getElementById("bin1LedPill"),
     bin1DistText: document.getElementById("bin1DistText"),
+    bin1ThreshSub: document.getElementById("bin1ThreshSub"),
     bin1PctText: document.getElementById("bin1PctText"),
     bin1EchoText: document.getElementById("bin1EchoText"),
     bin1Bar: document.getElementById("bin1Bar"),
+    bin2CardLabel: document.getElementById("bin2CardLabel"),
     bin2LedPill: document.getElementById("bin2LedPill"),
     bin2DistText: document.getElementById("bin2DistText"),
+    bin2ThreshSub: document.getElementById("bin2ThreshSub"),
     bin2PctText: document.getElementById("bin2PctText"),
     bin2EchoText: document.getElementById("bin2EchoText"),
     bin2Bar: document.getElementById("bin2Bar"),
     cycleNumText: document.getElementById("cycleNumText"),
+    nanoThreshText: document.getElementById("nanoThreshText"),
     pinD4State: document.getElementById("pinD4State"),
     pinD9State: document.getElementById("pinD9State"),
+    alertCountText: document.getElementById("alertCountText"),
+    emptyCountText: document.getElementById("emptyCountText"),
     btnAddBin1: document.getElementById("btnAddBin1"),
     btnAddBin2: document.getElementById("btnAddBin2"),
     btnPauseSim: document.getElementById("btnPauseSim"),
@@ -113,6 +130,9 @@ void loop() {
     bin1SliderVal: document.getElementById("bin1SliderVal"),
     bin2Slider: document.getElementById("bin2Slider"),
     bin2SliderVal: document.getElementById("bin2SliderVal"),
+    threshSlider: document.getElementById("threshSlider"),
+    threshSliderVal: document.getElementById("threshSliderVal"),
+    btnResetThresh: document.getElementById("btnResetThresh"),
     speedSlider: document.getElementById("speedSlider"),
     speedText: document.getElementById("speedText"),
     btnEmpty1: document.getElementById("btnEmpty1"),
@@ -121,7 +141,9 @@ void loop() {
     btnTestFull2: document.getElementById("btnTestFull2"),
     btnAutoFill: document.getElementById("btnAutoFill"),
     btnEmptyBoth: document.getElementById("btnEmptyBoth"),
+    chartThreshLegend: document.getElementById("chartThreshLegend"),
     serialBox: document.getElementById("serialBox"),
+    btnExportCsv: document.getElementById("btnExportCsv"),
     btnClearSerial: document.getElementById("btnClearSerial"),
     calcEchoInput: document.getElementById("calcEchoInput"),
     calcEchoLabel: document.getElementById("calcEchoLabel"),
@@ -137,6 +159,54 @@ void loop() {
   const chartCtx = el.chartCanvas.getContext("2d");
 
   // --- Helpers ---
+  let audioCtx = null;
+  function playAlertBeep() {
+    if (!state.soundEnabled) return;
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "square";
+      osc.frequency.value = 2400;
+      gain.gain.setValueAtTime(0.03, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.13);
+    } catch (_) {}
+  }
+
+  function getBinNames() {
+    return state.wetDryMode ? ["Wet Waste", "Dry Waste"] : ["Bin 1", "Bin 2"];
+  }
+
+  function updateThresholdLabels() {
+    const t = state.thresholdCm.toFixed(1);
+    el.threshSlider.value = String(state.thresholdCm);
+    el.threshSliderVal.textContent = `${t} cm`;
+    el.nanoThreshText.textContent = `distance ≤ ${t} cm`;
+    el.bin1ThreshSub.textContent = `Distance from sensor to rubbish (Threshold: ≤ ${t} cm)`;
+    el.bin2ThreshSub.textContent = `Distance from sensor to rubbish (Threshold: ≤ ${t} cm)`;
+    el.chartThreshLegend.textContent = `${t} cm Threshold`;
+  }
+
+  function updatePresetLabels() {
+    const [n1, n2] = getBinNames();
+    el.btnBinPreset.textContent = `Mode: ${n1} / ${n2}`;
+    el.bin1CardLabel.textContent = `${n1.toUpperCase()} — ULTRASONIC SENSOR 1 (D2 / D3)`;
+    el.bin2CardLabel.textContent = `${n2.toUpperCase()} — ULTRASONIC SENSOR 2 (D7 / D8)`;
+    el.btnAddBin1.textContent = `+ Add Waste (${n1})`;
+    el.btnAddBin2.textContent = `+ Add Waste (${n2})`;
+    el.btnEmpty1.textContent = `Empty ${n1} (40 cm)`;
+    el.btnEmpty2.textContent = `Empty ${n2} (40 cm)`;
+  }
+
   function distToFillPct(distCm) {
     const usable = BIN_DEPTH_CM - MIN_DIST_CM;
     const pct = ((BIN_DEPTH_CM - distCm) / usable) * 100;
@@ -184,8 +254,12 @@ void loop() {
     syncSliders();
   }
 
-  function setBinDistance(binKey, cm) {
+  function setBinDistance(binKey, cm, isEmptyAction = false) {
     state[binKey].targetDistCm = Math.max(MIN_DIST_CM, Math.min(BIN_DEPTH_CM, cm));
+    if (isEmptyAction) {
+      state.emptyCount += 1;
+      el.emptyCountText.textContent = String(state.emptyCount);
+    }
     syncSliders();
   }
 
@@ -202,10 +276,22 @@ void loop() {
 
     const d1 = Number(state.bin1.distCm.toFixed(1));
     const d2 = Number(state.bin2.distCm.toFixed(1));
-    const f1 = d1 <= THRESHOLD_CM;
-    const f2 = d2 <= THRESHOLD_CM;
+    const th = state.thresholdCm;
+    const f1 = d1 <= th;
+    const f2 = d2 <= th;
     const p1 = distToFillPct(d1);
     const p2 = distToFillPct(d2);
+    const [n1, n2] = getBinNames();
+
+    if ((f1 && !state.bin1.wasFull) || (f2 && !state.bin2.wasFull)) {
+      state.alertCount += 1;
+      el.alertCountText.textContent = String(state.alertCount);
+      playAlertBeep();
+    } else if (f1 || f2) {
+      playAlertBeep();
+    }
+    state.bin1.wasFull = f1;
+    state.bin2.wasFull = f2;
 
     // Update Bin 1 UI
     el.bin1DistText.textContent = `${d1.toFixed(1)} cm`;
@@ -213,7 +299,7 @@ void loop() {
     el.bin1EchoText.textContent = `${distToEchoUs(d1)} µs`;
     el.bin1Bar.style.width = `${p1}%`;
     el.bin1Bar.classList.toggle("full", f1);
-    el.bin1LedPill.textContent = f1 ? "RED LED 1: ON (≤ 10 cm)" : "RED LED 1: OFF";
+    el.bin1LedPill.textContent = f1 ? `RED LED 1: ON (≤ ${th.toFixed(1)} cm)` : "RED LED 1: OFF";
     el.bin1LedPill.className = "led-pill " + (f1 ? "on" : "off");
 
     // Update Bin 2 UI
@@ -222,7 +308,7 @@ void loop() {
     el.bin2EchoText.textContent = `${distToEchoUs(d2)} µs`;
     el.bin2Bar.style.width = `${p2}%`;
     el.bin2Bar.classList.toggle("full", f2);
-    el.bin2LedPill.textContent = f2 ? "RED LED 2: ON (≤ 10 cm)" : "RED LED 2: OFF";
+    el.bin2LedPill.textContent = f2 ? `RED LED 2: ON (≤ ${th.toFixed(1)} cm)` : "RED LED 2: OFF";
     el.bin2LedPill.className = "led-pill " + (f2 ? "on" : "off");
 
     // Arduino Nano Pin States
@@ -232,8 +318,17 @@ void loop() {
     el.pinD9State.style.color = f2 ? "#b91c1c" : "#111827";
 
     // Serial Monitor Line (exact format from smart_dual_bin.ino)
-    const line = `Bin 1: ${d1.toFixed(1)} cm [${f1 ? "FULL - RED LED ON" : "OK"}]  |  Bin 2: ${d2.toFixed(1)} cm [${f2 ? "FULL - RED LED ON" : "OK"}]`;
+    const line = `${n1}: ${d1.toFixed(1)} cm [${f1 ? "FULL - RED LED ON" : "OK"}]  |  ${n2}: ${d2.toFixed(1)} cm [${f2 ? "FULL - RED LED ON" : "OK"}]`;
     appendSerialLine(line, f1 || f2);
+
+    state.logRows.push({
+      ts: formatTime(),
+      d1: d1.toFixed(1),
+      l1: f1 ? "ON" : "OFF",
+      d2: d2.toFixed(1),
+      l2: f2 ? "ON" : "OFF"
+    });
+    if (state.logRows.length > 500) state.logRows.shift();
 
     // Chart History
     state.history.push({ d1, d2 });
@@ -253,7 +348,7 @@ void loop() {
     const clampedDist = Math.max(MIN_DIST_CM, Math.min(BIN_DEPTH_CM, bin.distCm));
     const distRatioFromTop = clampedDist / BIN_DEPTH_CM; // 1.0 when empty, 0.1 when 4cm
     const surfaceY = interiorTop + distRatioFromTop * (interiorH - 4);
-    const thresholdY = interiorTop + (THRESHOLD_CM / BIN_DEPTH_CM) * (interiorH - 4);
+    const thresholdY = interiorTop + (state.thresholdCm / BIN_DEPTH_CM) * (interiorH - 4);
 
     // Title above lid clearance
     ctx.fillStyle = "#1e3a5f";
@@ -333,7 +428,7 @@ void loop() {
     ctx.fillStyle = "#b91c1c";
     ctx.font = "700 10px Consolas, monospace";
     ctx.textAlign = "right";
-    ctx.fillText("10 cm (LED ON)", x + w - 8, thresholdY - 4);
+    ctx.fillText(`${state.thresholdCm.toFixed(1)} cm (LED ON)`, x + w - 8, thresholdY - 4);
 
     // Ultrasonic Wave & Measurement Line
     const cx = x + w / 2;
@@ -407,11 +502,12 @@ void loop() {
     ctx.restore();
 
     // Bottom Status Label
+    const tLabel = state.thresholdCm.toFixed(1);
     ctx.fillStyle = isFull ? "#b91c1c" : "#334155";
     ctx.font = "700 12px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(
-      isFull ? `STATUS: FULL (${bin.distCm.toFixed(1)} cm ≤ 10 cm)` : `STATUS: OK (${bin.distCm.toFixed(1)} cm > 10 cm)`,
+      isFull ? `STATUS: FULL (${bin.distCm.toFixed(1)} cm ≤ ${tLabel} cm)` : `STATUS: OK (${bin.distCm.toFixed(1)} cm > ${tLabel} cm)`,
       x + w / 2,
       y + h + 22
     );
@@ -458,7 +554,7 @@ void loop() {
     ctx.font = "600 9.5px Consolas, monospace";
     ctx.fillText("9600 BAUD", cx, cy - 32);
     ctx.fillText(`D2/D3  |  D7/D8`, cx, cy - 14);
-    ctx.fillText(`Threshold: 10cm`, cx, cy + 4);
+    ctx.fillText(`Limit: ${state.thresholdCm.toFixed(1)} cm`, cx, cy + 4);
 
     // Physical Red LED 1 & Red LED 2 on Breadboard
     function drawLed(lx, ly, label, isOn) {
@@ -497,8 +593,9 @@ void loop() {
       simCtx.beginPath(); simCtx.moveTo(0, y); simCtx.lineTo(w, y); simCtx.stroke();
     }
 
-    const bin1Full = state.bin1.distCm <= THRESHOLD_CM;
-    const bin2Full = state.bin2.distCm <= THRESHOLD_CM;
+    const bin1Full = state.bin1.distCm <= state.thresholdCm;
+    const bin2Full = state.bin2.distCm <= state.thresholdCm;
+    const [n1, n2] = getBinNames();
 
     drawBin(simCtx, {
       x: 56,
@@ -506,7 +603,7 @@ void loop() {
       w: 245,
       h: 256,
       bin: state.bin1,
-      title: "BIN 1 (HC-SR04 #1)",
+      title: `${n1.toUpperCase()} (HC-SR04 #1)`,
       pinsLabel: "TRIG: D2  •  ECHO: D3  •  LED: D4",
       isFull: bin1Full
     });
@@ -517,7 +614,7 @@ void loop() {
       w: 245,
       h: 256,
       bin: state.bin2,
-      title: "BIN 2 (HC-SR04 #2)",
+      title: `${n2.toUpperCase()} (HC-SR04 #2)`,
       pinsLabel: "TRIG: D7  •  ECHO: D8  •  LED: D9",
       isFull: bin2Full
     });
@@ -543,17 +640,25 @@ void loop() {
 
     for (const cm of ticks) {
       const gy = padT + plotH - (cm / BIN_DEPTH_CM) * plotH;
-      chartCtx.strokeStyle = cm === 10 ? "#ef4444" : "#e2e8f0";
-      chartCtx.setLineDash(cm === 10 ? [5, 4] : []);
+      chartCtx.strokeStyle = "#e2e8f0";
       chartCtx.beginPath();
       chartCtx.moveTo(padL, gy);
       chartCtx.lineTo(w - padR, gy);
       chartCtx.stroke();
-      chartCtx.setLineDash([]);
 
-      chartCtx.fillStyle = cm === 10 ? "#b91c1c" : "#64748b";
+      chartCtx.fillStyle = "#64748b";
       chartCtx.fillText(`${cm}cm`, padL - 5, gy + 3);
     }
+
+    // Dynamic Threshold Line
+    const thY = padT + plotH - (state.thresholdCm / BIN_DEPTH_CM) * plotH;
+    chartCtx.strokeStyle = "#ef4444";
+    chartCtx.setLineDash([5, 4]);
+    chartCtx.beginPath();
+    chartCtx.moveTo(padL, thY);
+    chartCtx.lineTo(w - padR, thY);
+    chartCtx.stroke();
+    chartCtx.setLineDash([]);
 
     if (state.history.length < 2) return;
 
@@ -605,7 +710,7 @@ void loop() {
         } else {
           // Reset bin after sitting full briefly in auto demo
           if (Math.random() < 0.4) {
-            setBinDistance(target, 38.0);
+            setBinDistance(target, 38.0, true);
           }
         }
       }
@@ -694,26 +799,39 @@ void loop() {
   function updateMathCalculator() {
     const dur = Number(el.calcEchoInput.value);
     const cm = (dur * 0.034) / 2;
-    const isFull = cm <= THRESHOLD_CM;
+    const isFull = cm <= state.thresholdCm;
+    const tStr = state.thresholdCm.toFixed(1);
     el.calcEchoLabel.textContent = `${dur} µs`;
     el.calcDurSpan.textContent = String(dur);
     el.calcCmSpan.textContent = `${cm.toFixed(1)} cm`;
     el.calcDecision.className = "calc-decision" + (isFull ? "" : " ok");
     el.calcDecision.textContent = isFull
-      ? `Result: ${cm.toFixed(1)} cm ≤ 10.0 cm → RED LED ON (Bin Nearly Full)`
-      : `Result: ${cm.toFixed(1)} cm > 10.0 cm → RED LED OFF (Bin OK)`;
+      ? `Result: ${cm.toFixed(1)} cm ≤ ${tStr} cm → RED LED ON (Bin Nearly Full)`
+      : `Result: ${cm.toFixed(1)} cm > ${tStr} cm → RED LED OFF (Bin OK)`;
+  }
+
+  function exportSerialCsv() {
+    const header = "Time,Bin1_cm,Bin1_LED,Bin2_cm,Bin2_LED\n";
+    const rows = state.logRows.map((r) => `${r.ts},${r.d1},${r.l1},${r.d2},${r.l2}`).join("\n");
+    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "dual_bin_serial_log.csv";
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   function initEvents() {
     el.btnAddBin1.addEventListener("click", () => addWaste("bin1", 4.5));
     el.btnAddBin2.addEventListener("click", () => addWaste("bin2", 4.5));
-    el.btnEmpty1.addEventListener("click", () => setBinDistance("bin1", 40.0));
-    el.btnEmpty2.addEventListener("click", () => setBinDistance("bin2", 40.0));
+    el.btnEmpty1.addEventListener("click", () => setBinDistance("bin1", 40.0, true));
+    el.btnEmpty2.addEventListener("click", () => setBinDistance("bin2", 40.0, true));
     el.btnTestFull1.addEventListener("click", () => setBinDistance("bin1", 8.0));
     el.btnTestFull2.addEventListener("click", () => setBinDistance("bin2", 7.5));
     el.btnEmptyBoth.addEventListener("click", () => {
-      setBinDistance("bin1", 40.0);
-      setBinDistance("bin2", 40.0);
+      setBinDistance("bin1", 40.0, true);
+      setBinDistance("bin2", 40.0, true);
     });
 
     el.bin1Slider.addEventListener("input", (e) => {
@@ -722,9 +840,32 @@ void loop() {
     el.bin2Slider.addEventListener("input", (e) => {
       setBinDistance("bin2", Number(e.target.value));
     });
+    el.threshSlider.addEventListener("input", (e) => {
+      state.thresholdCm = Number(e.target.value);
+      updateThresholdLabels();
+      updateMathCalculator();
+      drawChart();
+    });
+    el.btnResetThresh.addEventListener("click", () => {
+      state.thresholdCm = DEFAULT_THRESHOLD_CM;
+      updateThresholdLabels();
+      updateMathCalculator();
+      drawChart();
+    });
     el.speedSlider.addEventListener("input", (e) => {
       state.speed = Number(e.target.value);
       el.speedText.textContent = `${state.speed.toFixed(1)}×`;
+    });
+
+    el.btnBinPreset.addEventListener("click", () => {
+      state.wetDryMode = !state.wetDryMode;
+      updatePresetLabels();
+    });
+
+    el.btnSoundToggle.addEventListener("click", () => {
+      state.soundEnabled = !state.soundEnabled;
+      el.btnSoundToggle.setAttribute("aria-pressed", String(state.soundEnabled));
+      el.btnSoundToggle.textContent = state.soundEnabled ? "Sound: ON" : "Sound: OFF";
     });
 
     el.btnAutoFill.addEventListener("click", () => {
@@ -739,8 +880,11 @@ void loop() {
       el.simStateTag.classList.toggle("paused", state.paused);
     });
 
+    el.btnExportCsv.addEventListener("click", exportSerialCsv);
+
     el.btnClearSerial.addEventListener("click", () => {
       el.serialBox.innerHTML = "";
+      state.logRows = [];
     });
 
     el.btnWebSerial.addEventListener("click", connectArduinoSerial);
@@ -770,6 +914,8 @@ void loop() {
   initTabs();
   initEvents();
   syncSliders();
+  updateThresholdLabels();
+  updatePresetLabels();
   updateMathCalculator();
   appendSerialLine("Smart Dual-Bin Trash Level Indicator Initialized");
   completeCycleSample();

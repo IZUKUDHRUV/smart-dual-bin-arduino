@@ -19,6 +19,12 @@
       </div>
       <div class="header-right">
         <span class="sim-state-tag" id="simStateTag">● Running (9600 baud)</span>
+        <button class="btn btn-secondary" id="btnBinPreset" title="Toggle bin labels between Bin 1/2 and Wet/Dry">
+          Mode: Bin 1 / Bin 2
+        </button>
+        <button class="btn btn-secondary" id="btnSoundToggle" aria-pressed="false" title="Toggle piezo alert beep when a bin crosses threshold">
+          Sound: OFF
+        </button>
         <button class="btn btn-secondary" id="btnWebSerial" title="Connect real Arduino Nano via USB (Chrome/Edge)">
           Connect Arduino USB
         </button>
@@ -39,13 +45,13 @@
       <section class="readout-grid" aria-label="Live sensor and LED status">
         <article class="card readout-card">
           <div class="card-top">
-            <span class="card-label">BIN 1 — ULTRASONIC SENSOR 1 (D2 / D3)</span>
+            <span class="card-label" id="bin1CardLabel">BIN 1 — ULTRASONIC SENSOR 1 (D2 / D3)</span>
             <span class="led-pill off" id="bin1LedPill">RED LED 1: OFF</span>
           </div>
           <div class="readout-row">
             <div>
               <div class="metric-big" id="bin1DistText">25.6 cm</div>
-              <div class="metric-sub">Distance from sensor to rubbish (Threshold: ≤ 10.0 cm)</div>
+              <div class="metric-sub" id="bin1ThreshSub">Distance from sensor to rubbish (Threshold: ≤ 10.0 cm)</div>
             </div>
             <div class="metric-side">
               <div>Fill Level: <strong id="bin1PctText">40%</strong></div>
@@ -59,13 +65,13 @@
 
         <article class="card readout-card">
           <div class="card-top">
-            <span class="card-label">BIN 2 — ULTRASONIC SENSOR 2 (D7 / D8)</span>
+            <span class="card-label" id="bin2CardLabel">BIN 2 — ULTRASONIC SENSOR 2 (D7 / D8)</span>
             <span class="led-pill off" id="bin2LedPill">RED LED 2: OFF</span>
           </div>
           <div class="readout-row">
             <div>
               <div class="metric-big" id="bin2DistText">18.4 cm</div>
-              <div class="metric-sub">Distance from sensor to rubbish (Threshold: ≤ 10.0 cm)</div>
+              <div class="metric-sub" id="bin2ThreshSub">Distance from sensor to rubbish (Threshold: ≤ 10.0 cm)</div>
             </div>
             <div class="metric-side">
               <div>Fill Level: <strong id="bin2PctText">60%</strong></div>
@@ -83,10 +89,10 @@
             <span class="cycle-tag">Cycle #<strong id="cycleNumText">0</strong></span>
           </div>
           <div class="nano-summary">
-            <div class="nano-kv"><span>Threshold Check</span><strong>distance ≤ 10.0 cm</strong></div>
+            <div class="nano-kv"><span>Threshold Setting</span><strong id="nanoThreshText">distance ≤ 10.0 cm</strong></div>
             <div class="nano-kv"><span>Pin D4 (Red LED 1)</span><strong id="pinD4State">LOW (0 V)</strong></div>
             <div class="nano-kv"><span>Pin D9 (Red LED 2)</span><strong id="pinD9State">LOW (0 V)</strong></div>
-            <div class="nano-kv"><span>Serial Baud Rate</span><strong>9600 bps</strong></div>
+            <div class="nano-kv"><span>Full Alerts / Emptied</span><strong><span id="alertCountText">0</span> / <span id="emptyCountText">0</span></strong></div>
           </div>
         </article>
       </section>
@@ -136,13 +142,25 @@
 
           <div class="control-box">
             <div class="control-label">
+              <span>Alert Threshold (Red LED ON ≤)</span>
+              <strong id="threshSliderVal">10.0 cm</strong>
+            </div>
+            <input type="range" id="threshSlider" min="5" max="20" step="0.5" value="10" />
+            <div class="control-links">
+              <button class="link-btn" id="btnResetThresh">Default (10.0 cm)</button>
+              <button class="link-btn" id="btnEmptyBoth">Empty Both Bins</button>
+            </div>
+          </div>
+
+          <div class="control-box">
+            <div class="control-label">
               <span>Auto-Fill &amp; Speed</span>
               <strong id="speedText">1.0×</strong>
             </div>
             <input type="range" id="speedSlider" min="0.5" max="2.5" step="0.5" value="1" />
             <div class="control-links">
               <button class="link-btn" id="btnAutoFill">Auto-Fill: ON</button>
-              <button class="link-btn" id="btnEmptyBoth">Empty Both Bins</button>
+              <span class="muted-text" style="font-size:0.74rem;">9600 baud</span>
             </div>
           </div>
         </div>
@@ -159,7 +177,7 @@
             <div class="legend-row">
               <span><i class="dot-legend dot-b1"></i>Bin 1</span>
               <span><i class="dot-legend dot-b2"></i>Bin 2</span>
-              <span><i class="dot-legend dot-th"></i>10 cm Threshold</span>
+              <span><i class="dot-legend dot-th"></i><span id="chartThreshLegend">10.0 cm Threshold</span></span>
             </div>
           </div>
           <div class="chart-frame">
@@ -173,7 +191,10 @@
               <h2>Arduino IDE Serial Monitor (9600 baud)</h2>
               <p class="muted-text">Live output matching <code>Serial.print()</code> from the sketch</p>
             </div>
-            <button class="btn btn-secondary btn-xs" id="btnClearSerial">Clear</button>
+            <div class="bench-actions">
+              <button class="btn btn-secondary btn-xs" id="btnExportCsv">Export CSV</button>
+              <button class="btn btn-secondary btn-xs" id="btnClearSerial">Clear</button>
+            </div>
           </div>
           <div class="serial-box" id="serialBox" aria-live="polite"></div>
         </div>
@@ -320,7 +341,7 @@
           </div>
 
           <div>
-            <h3>Component &amp; Pin Table (₹750–₹1,100)</h3>
+            <h3>Component &amp; Pin Table</h3>
             <table class="spec-table">
               <thead>
                 <tr>
@@ -337,6 +358,24 @@
                 <tr><td>Red LED 2 (+ 220 Ω resistor)</td><td><code>D9</code></td><td>Switches ON when Bin 2 distance ≤ 10 cm</td></tr>
                 <tr><td>Breadboard &amp; Jumper Wires</td><td>—</td><td>Solderless prototype connections (no PCB)</td></tr>
                 <tr><td>Serial Monitor (Arduino IDE)</td><td><code>9600 baud</code></td><td>Displays live distances for testing</td></tr>
+              </tbody>
+            </table>
+
+            <h3 style="margin-top: 16px;">Estimated Bill of Materials (₹750–₹1,100)</h3>
+            <table class="spec-table">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Qty</th>
+                  <th>Approx. Cost (₹)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Arduino Nano (ATmega328P + USB Cable)</td><td>1</td><td>₹380</td></tr>
+                <tr><td>HC-SR04 Ultrasonic Sensor Module</td><td>2</td><td>₹220</td></tr>
+                <tr><td>Red 5 mm LEDs + 220 Ω Resistors</td><td>2 + 2</td><td>₹20</td></tr>
+                <tr><td>830-Point Breadboard + Jumper Wires</td><td>1 + Set</td><td>₹260</td></tr>
+                <tr><td><strong>Total Prototype Cost</strong></td><td><strong>—</strong></td><td><strong>₹880</strong></td></tr>
               </tbody>
             </table>
           </div>
